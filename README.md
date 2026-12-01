@@ -22,4 +22,6 @@ Create an account in the app to get started. To create a production build:
 npm run build
 ```
 
+For Vercel deployments, `vercel.json` sends direct requests for client-side routes such as `/dashboard` to the app entry point, so refreshing or opening those URLs does not return a platform 404.
+
 See [APP_GUIDE.md](./APP_GUIDE.md) for storage, recovery, and accounting details.
