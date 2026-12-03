@@ -88,9 +88,11 @@ export function ProtectedLayout() {
             <div><div className="eyebrow">{new Intl.DateTimeFormat('en-IN', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}</div><h2>{title}</h2></div>
           </div>
           <div className="topbar-actions">
-            <button className="theme-toggle" onClick={() => void updateSettings({ theme: isLight ? 'dark' : 'light' })} aria-label={`Switch to ${isLight ? 'dark' : 'light'} mode`}>
-              <span className={`theme-toggle-knob ${isLight ? 'knob-light' : ''}`} />
+            <button className="theme-toggle" onClick={() => void updateSettings({ theme: isLight ? 'dark' : 'light' })} aria-label={`Switch to ${isLight ? 'dark' : 'light'} mode`} aria-pressed={isLight}>
               <span>{isLight ? 'Light' : 'Dark'}</span>
+              <span className={`theme-toggle-track ${isLight ? 'track-light' : ''}`} aria-hidden="true">
+                <span className={`theme-toggle-knob ${isLight ? 'knob-light' : ''}`} />
+              </span>
             </button>
             <div className="profile-chip"><div className="avatar">{user?.fullName.slice(0, 1).toUpperCase() ?? 'M'}</div><div className="profile-text"><strong>{user?.fullName}</strong><span>Personal account</span></div></div>
             <Button className="top-logout" variant="ghost" onClick={exit}><LogOut size={16} /></Button>

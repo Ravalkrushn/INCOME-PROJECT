@@ -74,10 +74,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .topbar-title h2 { margin: 4px 0 0; font: 700 16px/1.1 'Manrope', sans-serif; letter-spacing: -.3px; }
 .eyebrow { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 1.05px; text-transform: uppercase; }
 .topbar-actions { display: flex; align-items: center; gap: 16px; }
-.theme-toggle { display: flex; align-items: center; gap: 7px; padding: 6px 9px 6px 6px; border: 1px solid var(--line); border-radius: 20px; color: var(--muted-strong); background: #151517; font-size: 10px; }
-.theme-toggle-knob { width: 17px; height: 17px; position: relative; border-radius: 50%; background: var(--lime); }
-.theme-toggle-knob::after { content: ''; position: absolute; top: 4px; left: 4px; width: 8px; height: 8px; border-radius: 50%; background: #151517; }
-.theme-toggle-knob.knob-light { background: #c9c9cc; }
+.theme-toggle { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 20px; color: var(--muted-strong); background: #151517; font-size: 10px; }
+.theme-toggle-track { width: 32px; height: 18px; display: flex; align-items: center; padding: 2px; border-radius: 20px; background: #343438; transition: background-color .25s ease; }
+.theme-toggle-track.track-light { background: #dce8b6; }
+.theme-toggle-knob { width: 14px; height: 14px; display: block; border-radius: 50%; background: var(--lime); transition: transform .25s cubic-bezier(.2,.8,.2,1), background-color .25s ease; }
+.theme-toggle-knob.knob-light { transform: translateX(14px); background: #fff; }
 .profile-chip { display: flex; align-items: center; gap: 9px; padding-left: 14px; border-left: 1px solid var(--line); }
 .avatar { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 50%; color: #16180e; background: var(--lime); font-size: 12px; font-weight: 700; }
 .profile-text { display: flex; flex-direction: column; gap: 3px; }
@@ -514,7 +515,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .theme-light .sidebar { background: #fff; }
 .theme-light .topbar { background: rgba(245,246,241,.92); }
 .theme-light .theme-toggle, .theme-light .input, .theme-light .compact-select, .theme-light .sort-button, .theme-light .search-field { color: #252620; background: #fff; }
-.theme-light .theme-toggle-knob::after { background: #fff; }
 .theme-light .metric-lime, .theme-light .cash-wallet, .theme-light .upi-wallet, .theme-light .savings-total { background: linear-gradient(135deg, #f1f5e4, #fff); }
 .theme-light .month-summary, .theme-light .data-table th { background: #f7f8f3; }
 .theme-light .input[type="date"], .theme-light .input[type="time"], .theme-light .input[type="month"] { color-scheme: light; }
@@ -567,6 +567,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .report-filter > .field { width: 145px; }
 }
 @media (max-width: 680px) {
+  html { -webkit-text-size-adjust: 110%; text-size-adjust: 110%; }
   .sidebar { width: 260px; flex-basis: 260px; padding: 20px 15px 14px; transform: translateX(-100%); }
   .sidebar .brand-name, .sidebar .nav-caption, .sidebar .nav-link span, .sidebar .sidebar-bottom, .sidebar .sidebar-logout span { display: initial; }
   .sidebar .brand-row { justify-content: flex-start; padding: 0 5px; }
@@ -587,9 +588,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .profile-chip { padding-left: 9px; }
   .profile-chip .avatar { width: 28px; height: 28px; }
   .profile-text { display: none; }
-  .theme-toggle { gap: 5px; padding: 5px 7px 5px 5px; font-size: 9px; }
-  .theme-toggle-knob { width: 15px; height: 15px; }
-  .theme-toggle-knob::after { top: 3px; left: 3px; }
+  .theme-toggle { gap: 6px; padding: 5px 7px; font-size: 9px; }
+  .theme-toggle-track { width: 30px; height: 17px; }
+  .theme-toggle-knob { width: 13px; height: 13px; }
+  .theme-toggle-knob.knob-light { transform: translateX(13px); }
   .top-logout { display: none; }
   .content { padding: 25px 15px 20px; }
   .app-footer { padding: 10px 15px 16px; font-size: 8px; }
