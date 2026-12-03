@@ -13,7 +13,7 @@ import { announceFinanceChange } from './financeService';
 
 interface FinanceBackup {
   app: 'Moneta';
-  version: 1;
+  version: 2;
   exportedAt: string;
   data: {
     wallets: WalletRecord[];
@@ -57,7 +57,7 @@ export async function createBackup(): Promise<FinanceBackup> {
   ]);
   return {
     app: 'Moneta',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     data: { wallets, transactions, transfers, budgets, goals, savingsMovements, borrowLend, repayments },
   };
@@ -68,7 +68,7 @@ export async function restoreBackup(value: unknown): Promise<void> {
   const backup = value as { app?: unknown; version?: unknown; data?: Record<string, unknown> };
   const data = backup.data;
   const tableNames = ['wallets', 'transactions', 'transfers', 'budgets', 'goals', 'savingsMovements', 'borrowLend', 'repayments'] as const;
-  if (backup.app !== 'Moneta' || backup.version !== 1 || !isObject(data) || tableNames.some((name) => !Array.isArray(data[name]))) {
+  if (backup.app !== 'Moneta' || ![1, 2].includes(Number(backup.version)) || !isObject(data) || tableNames.some((name) => !Array.isArray(data[name]))) {
     throw new Error('This backup is incomplete or uses an unsupported format.');
   }
   const wallets = data.wallets as unknown[];
@@ -177,6 +177,8 @@ export async function restoreBackup(value: unknown): Promise<void> {
     typeof repayment.id === 'string' &&
     records.has(String(repayment.recordId)) &&
     isAmount(repayment.amountPaise) &&
+    (repayment.walletId === undefined || ['cash', 'upi'].includes(String(repayment.walletId))) &&
+    (backup.version === 1 || ['cash', 'upi'].includes(String(repayment.walletId))) &&
     isDate(repayment.date) &&
     typeof repayment.createdAt === 'string' &&
     typeof repayment.updatedAt === 'string',
@@ -200,6 +202,21 @@ export async function restoreBackup(value: unknown): Promise<void> {
     repaymentTotals.get(record.id) !== record.amountPaise - record.pendingPaise,
   )) throw new Error('The backup’s repayment history does not match pending balances.');
 
+  const restoredWallets = wallets as WalletRecord[];
+  const restoredRecords = borrowLend as BorrowLendRecord[];
+  const restoredRepayments = (repayments as RepaymentRecord[]).map((repayment) => ({
+    ...repayment,
+    walletId: repayment.walletId ?? records.get(repayment.recordId)!.walletId,
+  }));
+  if (backup.version === 1) {
+    for (const record of restoredRecords) {
+      if (record.direction === 'borrowed') {
+        const wallet = restoredWallets.find((item) => item.id === record.walletId)!;
+        wallet.balancePaise -= record.amountPaise;
+      }
+    }
+  }
+
   await db.transaction(
     'rw',
     [db.wallets, db.transactions, db.walletTransfers, db.budgets, db.savingsGoals, db.savingsTransactions, db.borrowLendRecords, db.repayments],
@@ -209,14 +226,14 @@ export async function restoreBackup(value: unknown): Promise<void> {
         db.savingsGoals.clear(), db.savingsTransactions.clear(), db.borrowLendRecords.clear(), db.repayments.clear(),
       ]);
       await Promise.all([
-        db.wallets.bulkPut(wallets as WalletRecord[]),
+        db.wallets.bulkPut(restoredWallets),
         db.transactions.bulkPut(transactions as TransactionRecord[]),
         db.walletTransfers.bulkPut(transfers as WalletTransferRecord[]),
         db.budgets.bulkPut(budgets as BudgetRecord[]),
         db.savingsGoals.bulkPut(goals as SavingsGoalRecord[]),
         db.savingsTransactions.bulkPut(savingsMovements as SavingsMovementRecord[]),
         db.borrowLendRecords.bulkPut(borrowLend as BorrowLendRecord[]),
-        db.repayments.bulkPut(repayments as RepaymentRecord[]),
+        db.repayments.bulkPut(restoredRepayments),
       ]);
     },
   );

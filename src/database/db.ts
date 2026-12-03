@@ -56,6 +56,31 @@ class FinanceDatabase extends Dexie {
         });
       }
     });
+    this.version(3).stores(schema).upgrade(async (transaction) => {
+      const [wallets, records] = await Promise.all([
+        transaction.table('wallets').toArray() as Promise<WalletRecord[]>,
+        transaction.table('borrowLendRecords').toArray() as Promise<BorrowLendRecord[]>,
+      ]);
+      const borrowedPaise = new Map<WalletRecord['id'], number>();
+      for (const record of records) {
+        if (record.direction === 'borrowed') {
+          borrowedPaise.set(record.walletId, (borrowedPaise.get(record.walletId) ?? 0) + record.amountPaise);
+        }
+      }
+      await Promise.all([
+        transaction.table('wallets').bulkPut(wallets.map((wallet) => ({
+          ...wallet,
+          balancePaise: wallet.balancePaise - (borrowedPaise.get(wallet.id) ?? 0),
+        }))),
+        transaction.table('repayments').toCollection().modify((repayment: RepaymentRecord) => {
+          if (!repayment.walletId) {
+            const record = records.find((item) => item.id === repayment.recordId);
+            if (!record) throw new Error('A repayment is missing its borrow/lend record.');
+            repayment.walletId = record.walletId;
+          }
+        }),
+      ]);
+    });
   }
 }
 

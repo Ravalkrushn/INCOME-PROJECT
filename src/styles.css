@@ -362,6 +362,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .debt-record-list { display: flex; flex-direction: column; }
 .debt-record { padding: 13px 0; border-top: 1px solid var(--line-soft); }
 .debt-person { display: flex; align-items: center; gap: 9px; }
+.debt-delete-button { flex: 0 0 auto; }
 .debt-avatar { width: 29px; height: 29px; flex: 0 0 29px; color: #d5d9c7; background: #303128; }
 .debt-person > div:nth-child(2) { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .debt-person > div:nth-child(2) strong { overflow: hidden; color: #e1e1de; font-size: 10px; text-overflow: ellipsis; }

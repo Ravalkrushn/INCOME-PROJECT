@@ -231,7 +231,7 @@ export async function createBorrowLend(input: Omit<BorrowLendRecord, 'id' | 'pen
   assertAmount(input.amountPaise);
   if (!input.person.trim()) throw new Error('Enter a person’s name.');
   await db.transaction('rw', [db.wallets, db.borrowLendRecords], async () => {
-    await changeWalletBalance(input.walletId, input.direction === 'borrowed' ? input.amountPaise : -input.amountPaise);
+    if (input.direction === 'lent') await changeWalletBalance(input.walletId, -input.amountPaise);
     const time = now();
     await db.borrowLendRecords.add({
       ...input,
@@ -241,6 +241,27 @@ export async function createBorrowLend(input: Omit<BorrowLendRecord, 'id' | 'pen
       createdAt: time,
       updatedAt: time,
     });
+  });
+  announceFinanceChange();
+}
+
+export async function deleteBorrowLendRecord(recordId: string): Promise<void> {
+  await db.transaction('rw', [db.wallets, db.borrowLendRecords, db.repayments], async () => {
+    const record = await db.borrowLendRecords.get(recordId);
+    if (!record) throw new Error('This borrow/lend record no longer exists.');
+    const repayments = await db.repayments.where('recordId').equals(recordId).toArray();
+    if (record.direction === 'lent') {
+      await changeWalletBalance(record.walletId, record.amountPaise, true);
+    }
+    for (const repayment of repayments) {
+      await changeWalletBalance(
+        repayment.walletId,
+        record.direction === 'lent' ? -repayment.amountPaise : repayment.amountPaise,
+        true,
+      );
+    }
+    await db.repayments.where('recordId').equals(recordId).delete();
+    await db.borrowLendRecords.delete(recordId);
   });
   announceFinanceChange();
 }
@@ -258,7 +279,7 @@ export async function addRepayment(input: {
     if (input.amountPaise > record.pendingPaise) throw new Error('Repayment cannot exceed the pending amount.');
     await changeWalletBalance(input.walletId, record.direction === 'lent' ? input.amountPaise : -input.amountPaise);
     const time = now();
-    const repayment: RepaymentRecord = { recordId: input.recordId, amountPaise: input.amountPaise, date: input.date, id: id(), createdAt: time, updatedAt: time };
+    const repayment: RepaymentRecord = { recordId: input.recordId, amountPaise: input.amountPaise, walletId: input.walletId, date: input.date, id: id(), createdAt: time, updatedAt: time };
     await db.repayments.add(repayment);
     await db.borrowLendRecords.update(input.recordId, {
       pendingPaise: record.pendingPaise - input.amountPaise,

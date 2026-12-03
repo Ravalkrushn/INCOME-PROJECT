@@ -13,7 +13,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
 import {
-  addRepayment, balanceForWallet, createBorrowLend, createSavingsGoal, deleteSavingsGoal,
+  addRepayment, balanceForWallet, createBorrowLend, createSavingsGoal, deleteBorrowLendRecord, deleteSavingsGoal,
   deleteTransaction, formatRupees, getMonthKey, moveSavings, parseAmountToPaise, saveBudget,
   saveTransaction, sumTransactions, transferBetweenWallets, updateProfile, updateSavingsGoal,
   updateSettings, clearFinancialData,
@@ -489,6 +489,12 @@ function BorrowLendPage() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Repayment could not be recorded.'); }
     finally { setBusy(false); }
   };
+  const removeRecord = async (record: BorrowLendRecord) => {
+    if (!window.confirm(`Delete the ${record.direction === 'lent' ? 'lending' : 'borrowing'} record for ${record.person}? Its repayment history will also be deleted and wallet balances adjusted.`)) return;
+    setError('');
+    try { await deleteBorrowLendRecord(record.id); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to delete borrow/lend record.'); }
+  };
 
   return (
     <div className="page-stack">
@@ -496,10 +502,10 @@ function BorrowLendPage() {
       {error && <Notice>{error}</Notice>}
       <div className="metrics-grid metrics-two"><Metric label="Money owed to you" value={formatRupees(pendingLent)} note="Outstanding lent balance" icon={ArrowDownLeft} tone="lime" /><Metric label="Money you owe" value={formatRupees(pendingBorrowed)} note="Outstanding borrowed balance" icon={ArrowUpRight} /></div>
       <div className="debt-layout">
-        <Card className="debt-form-card"><div className="type-switch"><button className={direction === 'lent' ? 'type-active income-active' : ''} onClick={() => setDirection('lent')}>I lent money</button><button className={direction === 'borrowed' ? 'type-active expense-active' : ''} onClick={() => setDirection('borrowed')}>I borrowed money</button></div><div className="card-heading"><div><h3>{direction === 'lent' ? 'Record money given' : 'Record money received'}</h3><p>{direction === 'lent' ? 'This amount leaves your wallet and is tracked as receivable.' : 'This amount enters your wallet but is not income.'}</p></div></div>
+        <Card className="debt-form-card"><div className="type-switch"><button className={direction === 'lent' ? 'type-active income-active' : ''} onClick={() => setDirection('lent')}>I lent money</button><button className={direction === 'borrowed' ? 'type-active expense-active' : ''} onClick={() => setDirection('borrowed')}>I borrowed money</button></div><div className="card-heading"><div><h3>{direction === 'lent' ? 'Record money given' : 'Record money received'}</h3><p>{direction === 'lent' ? 'This amount leaves your wallet and is tracked as receivable.' : 'Track the amount you owe without adding it to your wallet balance.'}</p></div></div>
           <form className="form-stack" onSubmit={(event) => void submit(event)}><Input label="Person name" placeholder="Who was involved?" value={person} onChange={(event) => setPerson(event.target.value)} required /><Input label="Amount (₹)" type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} required /><div className="form-grid-two"><Select label="Wallet" value={walletId} onChange={(event) => setWalletId(event.target.value as WalletId)}><option value="cash">Cash</option><option value="upi">Google Pay</option></Select><Input label="Date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></div><Input label="Purpose" placeholder="e.g. Shared dinner" value={purpose} onChange={(event) => setPurpose(event.target.value)} /><TextArea label="Description (optional)" rows={2} placeholder="Add details" value={description} onChange={(event) => setDescription(event.target.value)} /><Button type="submit">Save {direction === 'lent' ? 'money given' : 'money borrowed'}</Button></form>
         </Card>
-        <div className="debt-lists"><DebtList title="Money given" caption="People who owe you" records={lent} onRepay={(record) => { setRepayRecord(record); setRepayAmount(String(record.pendingPaise / 100)); }} /><DebtList title="Money borrowed" caption="People you need to repay" records={borrowed} onRepay={(record) => { setRepayRecord(record); setRepayAmount(String(record.pendingPaise / 100)); }} /></div>
+        <div className="debt-lists"><DebtList title="Money given" caption="People who owe you" records={lent} onRepay={(record) => { setRepayRecord(record); setRepayAmount(String(record.pendingPaise / 100)); }} onDelete={(record) => void removeRecord(record)} /><DebtList title="Money borrowed" caption="People you need to repay" records={borrowed} onRepay={(record) => { setRepayRecord(record); setRepayAmount(String(record.pendingPaise / 100)); }} onDelete={(record) => void removeRecord(record)} /></div>
       </div>
       {repayRecord && <Modal title={repayRecord.direction === 'lent' ? `Record repayment from ${repayRecord.person}` : `Repay ${repayRecord.person}`} onClose={() => setRepayRecord(null)}>
         <p className="modal-description">Pending amount: <strong>{formatRupees(repayRecord.pendingPaise)}</strong>. Each repayment is saved in its own history.</p>
@@ -509,7 +515,7 @@ function BorrowLendPage() {
   );
 }
 
-function DebtList({ title, caption, records, onRepay }: { title: string; caption: string; records: BorrowLendRecord[]; onRepay: (record: BorrowLendRecord) => void }) {
+function DebtList({ title, caption, records, onRepay, onDelete }: { title: string; caption: string; records: BorrowLendRecord[]; onRepay: (record: BorrowLendRecord) => void; onDelete: (record: BorrowLendRecord) => void }) {
   const { data } = useFinance();
   const repayments = data!.repayments;
   return <Card className="debt-list-card"><div className="card-heading"><div><h3>{title}</h3><p>{caption}</p></div><HandCoins size={18} /></div>
@@ -517,7 +523,7 @@ function DebtList({ title, caption, records, onRepay }: { title: string; caption
       const recordRepayments = repayments.filter((repayment) => repayment.recordId === record.id);
       const status = record.pendingPaise === 0 ? 'Fully paid' : record.pendingPaise === record.amountPaise ? 'Pending' : 'Partially paid';
       const statusClass = record.pendingPaise === 0 ? 'status-paid' : record.pendingPaise === record.amountPaise ? 'status-pending' : 'status-partial';
-      return <div className="debt-record" key={record.id}><div className="debt-person"><div className="avatar debt-avatar">{record.person.slice(0, 1).toUpperCase()}</div><div><strong>{record.person}</strong><small>{record.purpose || 'Personal loan'} · {dateText(record.date)}</small></div><span className={`status-pill ${statusClass}`}>{status}</span></div><div className="debt-amounts"><span>Original <strong>{formatRupees(record.amountPaise)}</strong></span><span>Pending <strong>{formatRupees(record.pendingPaise)}</strong></span></div>{record.pendingPaise > 0 && <Button variant="secondary" className="repay-button" onClick={() => onRepay(record)}>Record repayment</Button>}{recordRepayments.length > 0 && <details className="repayment-details"><summary>{recordRepayments.length} repayment{recordRepayments.length > 1 ? 's' : ''}</summary>{recordRepayments.map((repayment) => <div key={repayment.id}><span>{dateText(repayment.date)}</span><strong>{formatRupees(repayment.amountPaise)}</strong></div>)}</details>}</div>;
+      return <div className="debt-record" key={record.id}><div className="debt-person"><div className="avatar debt-avatar">{record.person.slice(0, 1).toUpperCase()}</div><div><strong>{record.person}</strong><small>{record.purpose || 'Personal loan'} · {dateText(record.date)}</small></div><span className={`status-pill ${statusClass}`}>{status}</span><button className="icon-button danger-icon debt-delete-button" aria-label={`Delete ${record.direction} record for ${record.person}`} title="Delete record" onClick={() => onDelete(record)}><Trash2 size={15} /></button></div><div className="debt-amounts"><span>Original <strong>{formatRupees(record.amountPaise)}</strong></span><span>Pending <strong>{formatRupees(record.pendingPaise)}</strong></span></div>{record.pendingPaise > 0 && <Button variant="secondary" className="repay-button" onClick={() => onRepay(record)}>Record repayment</Button>}{recordRepayments.length > 0 && <details className="repayment-details"><summary>{recordRepayments.length} repayment{recordRepayments.length > 1 ? 's' : ''}</summary>{recordRepayments.map((repayment) => <div key={repayment.id}><span>{dateText(repayment.date)}</span><strong>{formatRupees(repayment.amountPaise)}</strong></div>)}</details>}</div>;
     })}</div> : <EmptyState title={`No ${title.toLowerCase()} records`} description="Add a record to keep track of the amount and its repayments." />}
   </Card>;
 }

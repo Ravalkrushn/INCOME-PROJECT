@@ -93,6 +93,7 @@ export interface RepaymentRecord {
   id: string;
   recordId: string;
   amountPaise: number;
+  walletId: WalletId;
   date: string;
   createdAt: string;
   updatedAt: string;
