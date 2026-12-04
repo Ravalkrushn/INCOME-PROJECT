@@ -23,25 +23,67 @@ const registerSchema = z.object({
   message: 'Passwords do not match.',
 });
 
+const resetPasswordSchema = z.object({
+  email: z.string().email('Enter a valid email address.'),
+  password: z.string().min(8, 'Use at least 8 characters.'),
+  confirmPassword: z.string(),
+}).refine((value) => value.password === value.confirmPassword, {
+  path: ['confirmPassword'],
+  message: 'Passwords do not match.',
+});
+
 type LoginValues = z.infer<typeof loginSchema>;
 type RegisterValues = z.infer<typeof registerSchema>;
+type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
 function Brand() {
   return <div className="auth-brand"><div className="brand-mark">m</div><span className="brand-name">moneta<span>.</span></span></div>;
 }
 
 export function LoginPage() {
-  const { user, ready, login } = useAuth();
+  const { user, ready, login, resetPassword } = useAuth();
   const navigate = useNavigate();
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginValues>({
+  const [resetMode, setResetMode] = useState(false);
+  const [resetVisible, setResetVisible] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const {
+    register,
+    handleSubmit,
+    getValues,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '', remember: false },
+  });
+  const {
+    register: registerReset,
+    handleSubmit: handleResetSubmit,
+    setValue: setResetValue,
+    reset: clearResetForm,
+    formState: { errors: resetErrors, isSubmitting: isResetting },
+  } = useForm<ResetPasswordValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: { email: '', password: '', confirmPassword: '' },
   });
 
   if (!ready) return <div className="auth-loading">Opening your private workspace…</div>;
   if (user) return <Navigate to="/dashboard" replace />;
+
+  const openResetForm = () => {
+    setResetError('');
+    setResetVisible(false);
+    setResetValue('email', getValues('email'));
+    setResetMode(true);
+  };
+
+  const closeResetForm = () => {
+    clearResetForm();
+    setResetError('');
+    setResetVisible(false);
+    setResetMode(false);
+  };
 
   const submit = async (values: LoginValues) => {
     setError('');
@@ -50,6 +92,16 @@ export function LoginPage() {
       navigate('/dashboard', { replace: true });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to log in.');
+    }
+  };
+
+  const submitReset = async (values: ResetPasswordValues) => {
+    setResetError('');
+    try {
+      await resetPassword(values.email, values.password);
+      navigate('/dashboard', { replace: true });
+    } catch (reason) {
+      setResetError(reason instanceof Error ? reason.message : 'Unable to reset the local password.');
     }
   };
 
@@ -72,25 +124,51 @@ export function LoginPage() {
       <div className="auth-right">
         <section className="auth-form-wrap">
           <div className="auth-form-icon"><LockKeyhole size={21} /></div>
-          <div className="auth-form-heading"><h2>Welcome back</h2><p>Sign in to your local Moneta account.</p></div>
-          {error && <Notice>{error}</Notice>}
-          <form onSubmit={handleSubmit(submit)} className="form-stack">
-            <Input label="Email address" type="email" placeholder="you@example.com" autoComplete="email" {...register('email')} />
-            {errors.email && <span className="field-error">{errors.email.message}</span>}
-            <label className="field">
-              <span className="field-label">Password</span>
-              <span className="password-wrap">
-                <input className="input" type={visible ? 'text' : 'password'} placeholder="Enter your password" autoComplete="current-password" {...register('password')} />
-                <button type="button" className="password-toggle" aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-              </span>
-              {errors.password && <span className="field-error">{errors.password.message}</span>}
-            </label>
-            <div className="form-inline"><label className="check-label"><input type="checkbox" {...register('remember')} /><span>Remember me</span></label><button type="button" className="text-button" onClick={() => window.alert('For privacy, Moneta cannot reset a forgotten local password. Restore your account data only from a backup; the password itself is not included in backups.')}>Forgot password?</button></div>
-            <Button type="submit" disabled={isSubmitting} className="button-wide">{isSubmitting ? 'Signing in…' : 'Sign in'} <span>→</span></Button>
-          </form>
-          <div className="auth-divider"><span>NEW TO MONETA?</span></div>
-          <Link className="button button-secondary button-wide create-account" to="/register">Create a local account</Link>
-          <p className="local-disclaimer">This account is stored only in this browser. It is not an online or server-backed login.</p>
+          {resetMode ? (
+            <>
+              <div className="auth-form-heading"><h2>Reset local password</h2><p>Set a new password for this browser’s local account.</p></div>
+              <Notice type="info">This changes only the password and keeps financial records. It cannot restore data missing from this browser. Anyone with access to this device/browser can reset its local password.</Notice>
+              {resetError && <Notice>{resetError}</Notice>}
+              <form onSubmit={handleResetSubmit(submitReset)} className="form-stack">
+                <Input label="Account email" type="email" placeholder="you@example.com" autoComplete="username" {...registerReset('email')} />
+                {resetErrors.email && <span className="field-error">{resetErrors.email.message}</span>}
+                <label className="field">
+                  <span className="field-label">New password</span>
+                  <span className="password-wrap">
+                    <input className="input" type={resetVisible ? 'text' : 'password'} placeholder="At least 8 characters" autoComplete="new-password" {...registerReset('password')} />
+                    <button type="button" className="password-toggle" aria-label={resetVisible ? 'Hide password' : 'Show password'} onClick={() => setResetVisible(!resetVisible)}>{resetVisible ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                  </span>
+                  {resetErrors.password && <span className="field-error">{resetErrors.password.message}</span>}
+                </label>
+                <Input label="Confirm new password" type={resetVisible ? 'text' : 'password'} placeholder="Re-enter new password" autoComplete="new-password" {...registerReset('confirmPassword')} />
+                {resetErrors.confirmPassword && <span className="field-error">{resetErrors.confirmPassword.message}</span>}
+                <Button type="submit" disabled={isResetting} className="button-wide">{isResetting ? 'Resetting password…' : 'Reset password'} <span>→</span></Button>
+              </form>
+              <button type="button" className="text-button" onClick={closeResetForm}>Back to sign in</button>
+            </>
+          ) : (
+            <>
+              <div className="auth-form-heading"><h2>Welcome back</h2><p>Sign in to your local Moneta account.</p></div>
+              {error && <Notice>{error}</Notice>}
+              <form onSubmit={handleSubmit(submit)} className="form-stack">
+                <Input label="Email address" type="email" placeholder="you@example.com" autoComplete="email" {...register('email')} />
+                {errors.email && <span className="field-error">{errors.email.message}</span>}
+                <label className="field">
+                  <span className="field-label">Password</span>
+                  <span className="password-wrap">
+                    <input className="input" type={visible ? 'text' : 'password'} placeholder="Enter your password" autoComplete="current-password" {...register('password')} />
+                    <button type="button" className="password-toggle" aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                  </span>
+                  {errors.password && <span className="field-error">{errors.password.message}</span>}
+                </label>
+                <div className="form-inline"><label className="check-label"><input type="checkbox" {...register('remember')} /><span>Remember me</span></label><button type="button" className="text-button" onClick={openResetForm}>Forgot password?</button></div>
+                <Button type="submit" disabled={isSubmitting} className="button-wide">{isSubmitting ? 'Signing in…' : 'Sign in'} <span>→</span></Button>
+              </form>
+              <div className="auth-divider"><span>NEW TO MONETA?</span></div>
+              <Link className="button button-secondary button-wide create-account" to="/register">Create a local account</Link>
+              <p className="local-disclaimer">This account is stored only in this browser. It is not an online or server-backed login.</p>
+            </>
+          )}
         </section>
       </div>
     </div>

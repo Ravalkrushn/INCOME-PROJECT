@@ -32,6 +32,15 @@ function publicUser(user: UserRecord): PublicUser {
   return { id: user.id, fullName: user.fullName, email: user.email };
 }
 
+async function updatePassword(user: UserRecord, newPassword: string): Promise<PublicUser> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  user.salt = bytesToHex(salt);
+  user.passwordHash = await derivePassword(newPassword, salt);
+  user.updatedAt = new Date().toISOString();
+  await db.users.put(user);
+  return publicUser(user);
+}
+
 export async function registerAccount(input: {
   fullName: string;
   email: string;
@@ -83,6 +92,17 @@ export async function loginAccount(emailInput: string, password: string): Promis
   return publicUser(user);
 }
 
+export async function resetLocalPassword(emailInput: string, newPassword: string): Promise<PublicUser> {
+  const email = emailInput.trim().toLowerCase();
+  return db.transaction('rw', db.users, async () => {
+    const user = await db.users.where('email').equals(email).first();
+    if (!user) {
+      throw new Error('No local account with this email was found in this browser/site. Check the email and website; reset cannot recover data from another browser or device.');
+    }
+    return updatePassword(user, newPassword);
+  });
+}
+
 export async function getLocalAccount(): Promise<PublicUser | null> {
   const user = await db.users.get('local-user');
   return user ? publicUser(user) : null;
@@ -93,11 +113,7 @@ export async function changeLocalPassword(currentPassword: string, newPassword: 
   if (!user || (await derivePassword(currentPassword, hexToBytes(user.salt))) !== user.passwordHash) {
     throw new Error('Current password is incorrect.');
   }
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  user.salt = bytesToHex(salt);
-  user.passwordHash = await derivePassword(newPassword, salt);
-  user.updatedAt = new Date().toISOString();
-  await db.users.put(user);
+  await updatePassword(user, newPassword);
 }
 
 export async function getAccountExists(): Promise<boolean> {

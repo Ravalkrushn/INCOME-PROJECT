@@ -3,6 +3,7 @@ import {
   getLocalAccount,
   loginAccount,
   registerAccount,
+  resetLocalPassword,
 } from '../services/authService';
 import type { PublicUser } from '../types';
 
@@ -12,6 +13,7 @@ interface AuthContextValue {
   error: string | null;
   login: (email: string, password: string, remember: boolean) => Promise<void>;
   register: (input: { fullName: string; email: string; password: string }) => Promise<void>;
+  resetPassword: (email: string, newPassword: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -66,6 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(account);
       setError(null);
       sessionStorage.setItem('moneta-session', account.email);
+    },
+    resetPassword: async (email, newPassword) => {
+      const account = await resetLocalPassword(email, newPassword);
+      setUser(account);
+      setError(null);
+      sessionStorage.setItem('moneta-session', account.email);
+      localStorage.removeItem('moneta-remembered-session');
     },
     logout: () => {
       sessionStorage.removeItem('moneta-session');
