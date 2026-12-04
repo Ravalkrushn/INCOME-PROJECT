@@ -9,12 +9,14 @@ import {
   updateAccountProfile,
   updateAccountPassword,
 } from '../services/authService';
+import { requestPersistentStorage, type StoragePersistenceStatus } from '../services/storagePersistence';
 import type { PublicUser } from '../types';
 
 interface AuthContextValue {
   user: PublicUser | null;
   ready: boolean;
   error: string | null;
+  storagePersistence: StoragePersistenceStatus;
   login: (email: string, password: string, remember: boolean) => Promise<void>;
   register: (input: { fullName: string; email: string; password: string }) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -30,13 +32,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [storagePersistence, setStoragePersistence] = useState<StoragePersistenceStatus>('checking');
 
   const refreshUser = async () => {
     setUser(getAuthenticatedUser());
   };
 
   useEffect(() => {
-    return observeAuthState(
+    let active = true;
+    void requestPersistentStorage()
+      .then((status) => {
+        if (active) setStoragePersistence(status);
+      })
+      .catch(() => {
+        if (active) setStoragePersistence('error');
+      });
+
+    const unsubscribe = observeAuthState(
       (account) => {
         setUser(account);
         setReady(true);
@@ -47,12 +59,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setReady(true);
       },
     );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,
     ready,
     error,
+    storagePersistence,
     login: async (email, password, remember) => {
       const account = await loginAccount(email, password, remember);
       setUser(account);
@@ -80,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
     },
     refreshUser,
-  }), [user, ready, error]);
+  }), [user, ready, error, storagePersistence]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

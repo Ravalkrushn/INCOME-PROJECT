@@ -17,6 +17,8 @@ npm run build
 
 Financial records are stored in IndexedDB in the current browser and site origin. They do not sync between browsers or devices. Export a JSON backup regularly from **Settings → Backup & restore**; restoring a backup replaces the current financial records after confirmation.
 
+Moneta requests persistent browser storage to reduce automatic eviction where the browser supports it. A browser may deny the request, and it cannot prevent the user from clearing site data, uninstalling the browser, or losing the device. Check the storage status and keep regular backups in **Settings → Backup & restore**.
+
 ## Firebase Authentication setup
 
 Login credentials are managed by Firebase Authentication. Moneta does not use MongoDB or Firestore, and financial records are not sent to Firebase.
