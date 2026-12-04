@@ -32,6 +32,17 @@ function publicUser(user: UserRecord): PublicUser {
   return { id: user.id, fullName: user.fullName, email: user.email };
 }
 
+function maskEmail(email: string): string {
+  const separator = email.indexOf('@');
+  if (separator <= 0) return 'saved account email';
+  const domain = email.slice(separator + 1);
+  const domainSeparator = domain.indexOf('.');
+  const maskedDomain = domainSeparator > 0
+    ? `${domain[0]}***${domain.slice(domainSeparator)}`
+    : `${domain[0] ?? '*'}***`;
+  return `${email[0]}***@${maskedDomain}`;
+}
+
 async function updatePassword(user: UserRecord, newPassword: string): Promise<PublicUser> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   user.salt = bytesToHex(salt);
@@ -97,7 +108,11 @@ export async function resetLocalPassword(emailInput: string, newPassword: string
   return db.transaction('rw', db.users, async () => {
     const user = await db.users.where('email').equals(email).first();
     if (!user) {
-      throw new Error('No local account with this email was found in this browser/site. Check the email and website; reset cannot recover data from another browser or device.');
+      const localAccount = await db.users.get('local-user');
+      if (localAccount) {
+        throw new Error(`A local account exists on this website, but its email does not match. Check the saved account email (${maskEmail(localAccount.email)}).`);
+      }
+      throw new Error('No local account is stored on this website in this browser. Do not create a new account if you need old data; reopen the original website/browser or restore a backup.');
     }
     return updatePassword(user, newPassword);
   });
