@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-Create a local account from the login screen. To verify the production build:
+Configure Firebase as described below, then create an account from the login screen. To verify the production build:
 
 ```powershell
 npm run build
@@ -17,7 +17,19 @@ npm run build
 
 Financial records are stored in IndexedDB in the current browser and site origin. They do not sync between browsers or devices. Export a JSON backup regularly from **Settings → Backup & restore**; restoring a backup replaces the current financial records after confirmation.
 
-Passwords are hashed locally with PBKDF2 and are not included in backups. This is a private, single-browser account experience—not server-grade authentication. Use **Forgot password?** on the sign-in screen to set a new password for an existing account in the current browser and site; this preserves financial records but cannot recover data missing from that browser. Anyone with access to the device and browser can reset this local password. Browser storage loss is permanent without a backup.
+## Firebase Authentication setup
+
+Login credentials are managed by Firebase Authentication. Moneta does not use MongoDB or Firestore, and financial records are not sent to Firebase.
+
+1. In Firebase Console, add a **Web app** to your project.
+2. In **Authentication → Sign-in method**, enable **Email/Password**.
+3. In **Authentication → Settings → Authorized domains**, add the host used by the app.
+4. Copy `.env.example` to `.env.local` and fill in the web app's API key, auth domain, project ID, and app ID from **Project settings → General → Your apps**.
+5. Restart the development server and rebuild/redeploy the app.
+
+Do not add a service-account key or database password to the frontend. The Firebase web config is intended for client apps; protect the project by configuring Firebase Authentication and authorized domains.
+
+Legacy local accounts are migrated to Firebase when the same email and password successfully sign in. The old local password hash is then removed; financial records remain in the current browser. Password reset sends a Firebase email link and does not restore records missing from that browser. Browser storage loss is permanent without a backup.
 
 Reports can be exported as CSV. **Print / PDF** opens the browser print dialog; choose **Save as PDF**.
 

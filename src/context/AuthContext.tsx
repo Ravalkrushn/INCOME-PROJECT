@@ -1,9 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  getLocalAccount,
+  getAuthenticatedUser,
   loginAccount,
+  observeAuthState,
   registerAccount,
-  resetLocalPassword,
+  sendPasswordReset,
+  signOutAccount,
+  updateAccountProfile,
+  updateAccountPassword,
 } from '../services/authService';
 import type { PublicUser } from '../types';
 
@@ -13,8 +17,10 @@ interface AuthContextValue {
   error: string | null;
   login: (email: string, password: string, remember: boolean) => Promise<void>;
   register: (input: { fullName: string; email: string; password: string }) => Promise<void>;
-  resetPassword: (email: string, newPassword: string) => Promise<void>;
-  logout: () => void;
+  resetPassword: (email: string) => Promise<void>;
+  updatePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  updateProfile: (input: { fullName: string; email: string }) => Promise<{ emailVerificationSent: boolean }>;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -26,29 +32,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const refreshUser = async () => {
-    const account = await getLocalAccount();
-    setUser(account);
+    setUser(getAuthenticatedUser());
   };
 
   useEffect(() => {
-    const restore = async () => {
-      try {
-        const sessionEmail = sessionStorage.getItem('moneta-session') ?? localStorage.getItem('moneta-remembered-session');
-        if (sessionEmail) {
-          const account = await getLocalAccount();
-          if (account?.email === sessionEmail) setUser(account);
-          else {
-            sessionStorage.removeItem('moneta-session');
-            localStorage.removeItem('moneta-remembered-session');
-          }
-        }
-      } catch (reason) {
-        setError(reason instanceof Error ? reason.message : 'Local account data could not be opened.');
-      } finally {
+    return observeAuthState(
+      (account) => {
+        setUser(account);
         setReady(true);
-      }
-    };
-    void restore();
+        if (account) setError(null);
+      },
+      (message) => {
+        setError(message);
+        setReady(true);
+      },
+    );
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
@@ -56,30 +54,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ready,
     error,
     login: async (email, password, remember) => {
-      const account = await loginAccount(email, password);
+      const account = await loginAccount(email, password, remember);
       setUser(account);
       setError(null);
-      sessionStorage.setItem('moneta-session', account.email);
-      if (remember) localStorage.setItem('moneta-remembered-session', account.email);
-      else localStorage.removeItem('moneta-remembered-session');
     },
     register: async (input) => {
       const account = await registerAccount(input);
       setUser(account);
       setError(null);
-      sessionStorage.setItem('moneta-session', account.email);
     },
-    resetPassword: async (email, newPassword) => {
-      const account = await resetLocalPassword(email, newPassword);
-      setUser(account);
-      setError(null);
-      sessionStorage.setItem('moneta-session', account.email);
-      localStorage.removeItem('moneta-remembered-session');
+    resetPassword: async (email) => {
+      await sendPasswordReset(email);
     },
-    logout: () => {
-      sessionStorage.removeItem('moneta-session');
-      localStorage.removeItem('moneta-remembered-session');
+    updatePassword: async (currentPassword, newPassword) => {
+      await updateAccountPassword(currentPassword, newPassword);
+    },
+    updateProfile: async (input) => {
+      const result = await updateAccountProfile(input);
+      setUser(result.user);
+      return { emailVerificationSent: result.emailVerificationSent };
+    },
+    logout: async () => {
+      await signOutAccount();
       setUser(null);
+      setError(null);
     },
     refreshUser,
   }), [user, ready, error]);

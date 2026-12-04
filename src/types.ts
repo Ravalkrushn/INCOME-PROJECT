@@ -5,13 +5,18 @@ export interface UserRecord {
   id: string;
   fullName: string;
   email: string;
-  passwordHash: string;
-  salt: string;
+  firebaseUid?: string;
+  passwordHash?: string;
+  salt?: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export type PublicUser = Pick<UserRecord, 'id' | 'fullName' | 'email'>;
+export interface PublicUser {
+  id: string;
+  fullName: string;
+  email: string;
+}
 
 export interface WalletRecord {
   id: WalletId;

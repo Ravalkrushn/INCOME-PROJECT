@@ -7,7 +7,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
 import { updateSettings } from '../services/financeService';
-import { Button } from './common';
+import { Button, Notice } from './common';
 
 const navigation = [
   { label: 'Overview', path: '/dashboard', icon: LayoutDashboard },
@@ -40,12 +40,18 @@ export function ProtectedLayout() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
   const title = titles[location.pathname] ?? 'Moneta';
   const isLight = data?.settings?.theme === 'light';
 
-  const exit = () => {
-    logout();
-    navigate('/login', { replace: true });
+  const exit = async () => {
+    setLogoutError('');
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (reason) {
+      setLogoutError(reason instanceof Error ? reason.message : 'Could not sign out.');
+    }
   };
 
   return (
@@ -72,13 +78,13 @@ export function ProtectedLayout() {
         </nav>
         {!collapsed && (
           <div className="sidebar-bottom">
-            <div className="privacy-card"><Shield size={16} /><div><strong>Private by design</strong><span>Your data stays on this device.</span></div></div>
-            <button className="help-link" onClick={() => window.alert('Moneta stores your account and financial records locally in this browser. Export a backup from Settings to protect your data.')}>
-              <CircleHelp size={16} /> Local data & privacy
+            <div className="privacy-card"><Shield size={16} /><div><strong>Private by design</strong><span>Your financial data stays on this device.</span></div></div>
+            <button className="help-link" onClick={() => window.alert('Firebase manages login only. Financial records stay locally in this browser. Export a backup from Settings to protect your data.')}>
+              <CircleHelp size={16} /> Data & privacy
             </button>
           </div>
         )}
-        <button className="sidebar-logout" onClick={exit} title="Log out"><LogOut size={18} /><span>{collapsed ? '' : 'Log out'}</span></button>
+        <button className="sidebar-logout" onClick={() => void exit()} title="Log out"><LogOut size={18} /><span>{collapsed ? '' : 'Log out'}</span></button>
       </aside>
 
       <div className="main-area">
@@ -95,10 +101,10 @@ export function ProtectedLayout() {
               </span>
             </button>
             <div className="profile-chip"><div className="avatar">{user?.fullName.slice(0, 1).toUpperCase() ?? 'M'}</div><div className="profile-text"><strong>{user?.fullName}</strong><span>Personal account</span></div></div>
-            <Button className="top-logout" variant="ghost" onClick={exit}><LogOut size={16} /></Button>
+            <Button className="top-logout" variant="ghost" onClick={() => void exit()}><LogOut size={16} /></Button>
           </div>
         </header>
-        <main className="content"><Outlet /></main>
+        <main className="content">{logoutError && <Notice>{logoutError}</Notice>}<Outlet /></main>
         <footer className="app-footer">Your finances, stored privately on this device <span>·</span> INR ₹</footer>
       </div>
     </div>

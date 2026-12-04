@@ -39,16 +39,6 @@ export const defaultCategories = () => {
   ];
 };
 
-export async function initializeLocalFinance(): Promise<void> {
-  const time = now();
-  await db.wallets.bulkPut([
-    { id: 'cash', balancePaise: 0, createdAt: time, updatedAt: time },
-    { id: 'upi', balancePaise: 0, createdAt: time, updatedAt: time },
-  ]);
-  const month = getMonthKey();
-  await db.budgets.put({ id: month, month, limitPaise: 300_000, categoryLimits: {}, createdAt: time, updatedAt: time });
-}
-
 function assertAmount(amountPaise: number): void {
   if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
     throw new Error('Enter an amount greater than zero.');
@@ -301,15 +291,6 @@ export async function updateSettings(input: { theme?: 'dark' | 'light'; dateForm
   await db.userSettings.put({ ...settings, ...input, updatedAt: now() });
   if (input.dateFormat) localStorage.setItem('moneta-date-format', input.dateFormat);
   announceFinanceChange();
-}
-
-export async function updateProfile(input: { fullName: string; email: string }) {
-  const user = await db.users.get('local-user');
-  if (!user) throw new Error('Local account was not found.');
-  const email = input.email.trim().toLowerCase();
-  const duplicate = await db.users.where('email').equals(email).first();
-  if (duplicate && duplicate.id !== user.id) throw new Error('This email is already in use.');
-  await db.users.put({ ...user, fullName: input.fullName.trim(), email, updatedAt: now() });
 }
 
 export async function clearFinancialData(): Promise<void> {

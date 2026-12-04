@@ -18,7 +18,7 @@ export default function App() {
 function AppRoutes() {
   const { user, ready, error: authError } = useAuth();
   const { loading, error } = useFinance();
-  if (authError) return <div className="auth-loading"><div className="error-card">Local account data could not be opened: {authError}<button onClick={() => window.location.reload()}>Reload</button></div></div>;
+  if (authError) return <div className="auth-loading"><div className="error-card">Firebase sign-in could not be restored: {authError}<button onClick={() => window.location.reload()}>Reload</button></div></div>;
   if (!ready || (user && loading)) return <div className="auth-loading">Opening your private workspace…</div>;
   if (user && error) return <div className="auth-loading"><div className="error-card">Local data could not be opened: {error}<button onClick={() => window.location.reload()}>Reload</button></div></div>;
   return (

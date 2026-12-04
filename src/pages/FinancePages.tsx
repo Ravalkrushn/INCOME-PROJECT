@@ -15,10 +15,9 @@ import { useFinance } from '../context/FinanceContext';
 import {
   addRepayment, balanceForWallet, createBorrowLend, createSavingsGoal, deleteBorrowLendRecord, deleteSavingsGoal,
   deleteTransaction, formatRupees, getMonthKey, moveSavings, parseAmountToPaise, saveBudget,
-  saveTransaction, sumTransactions, transferBetweenWallets, updateProfile, updateSavingsGoal,
+  saveTransaction, sumTransactions, transferBetweenWallets, updateSavingsGoal,
   updateSettings, clearFinancialData,
 } from '../services/financeService';
-import { changeLocalPassword } from '../services/authService';
 import { createBackup, downloadBlob, downloadJson, restoreBackup } from '../services/backupService';
 import {
   EXPENSE_CATEGORIES, INCOME_CATEGORIES, type BorrowLendRecord, type SavingsGoalRecord,
@@ -592,7 +591,7 @@ function ReportsPage() {
 }
 
 function SettingsPage() {
-  const { user, logout, refreshUser } = useAuth();
+  const { user, logout, refreshUser, updateProfile, updatePassword } = useAuth();
   const { data } = useFinance();
   const navigate = useNavigate();
   const snapshot = data!;
@@ -613,14 +612,20 @@ function SettingsPage() {
 
   const saveUserProfile = async (event: FormEvent) => {
     event.preventDefault(); setNotice(''); setError('');
-    try { await updateProfile({ fullName: name, email }); await refreshUser(); setNotice('Profile updated on this device.'); }
+    try {
+      const result = await updateProfile({ fullName: name, email });
+      await refreshUser();
+      setNotice(result.emailVerificationSent
+        ? 'Name updated. Confirm the email verification link before the new email becomes active.'
+        : 'Profile updated.');
+    }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Profile could not be updated.'); }
   };
   const savePassword = async (event: FormEvent) => {
     event.preventDefault(); setNotice(''); setError('');
     if (newPassword !== confirmPassword) { setError('New passwords do not match.'); return; }
     try {
-      await changeLocalPassword(currentPassword, newPassword);
+      await updatePassword(currentPassword, newPassword);
       setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
       setNotice('Password changed successfully.');
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Password could not be changed.'); }
@@ -653,24 +658,28 @@ function SettingsPage() {
     if (confirmed !== 'DELETE') return;
     try {
       await clearFinancialData();
-      setNotice('Financial data has been cleared. Your local account remains.');
+      setNotice('Financial data has been cleared. Your Firebase account remains.');
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Data could not be cleared.'); }
   };
 
-  const signOut = () => { logout(); navigate('/login', { replace: true }); };
+  const signOut = async () => {
+    setError('');
+    try { await logout(); navigate('/login', { replace: true }); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not sign out.'); }
+  };
   return (
     <div className="page-stack settings-page">
-      <PageHeading title="Settings" description="Manage your local account, preferences, and data." />
+      <PageHeading title="Settings" description="Manage Firebase sign-in, local preferences, and device data." />
       {error && <Notice>{error}</Notice>}{notice && <Notice type="success">{notice}</Notice>}
       <div className="settings-layout">
         <div className="settings-sections">
-          <Card className="settings-card"><div className="settings-card-heading"><span className="settings-icon"><Settings size={17} /></span><div><h3>Profile</h3><p>Your local account details</p></div></div><form className="settings-form" onSubmit={(event) => void saveUserProfile(event)}><Input label="Full name" value={name} onChange={(event) => setName(event.target.value)} required /><Input label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /><Button type="submit">Save profile</Button></form></Card>
-          <Card className="settings-card"><div className="settings-card-heading"><span className="settings-icon"><Shield size={17} /></span><div><h3>Security</h3><p>Change your local account password</p></div></div><form className="settings-form" onSubmit={(event) => void savePassword(event)}><Input label="Current password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /><div className="form-grid-two"><Input label="New password" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required /><Input label="Confirm new password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required /></div><Button type="submit">Update password</Button></form><p className="security-warning">This is local browser authentication, not server-grade security. Password recovery is not available; export your data regularly.</p></Card>
+          <Card className="settings-card"><div className="settings-card-heading"><span className="settings-icon"><Settings size={17} /></span><div><h3>Profile</h3><p>Your Firebase account details</p></div></div><form className="settings-form" onSubmit={(event) => void saveUserProfile(event)}><Input label="Full name" value={name} onChange={(event) => setName(event.target.value)} required /><Input label="Email address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /><Button type="submit">Save profile</Button></form></Card>
+          <Card className="settings-card"><div className="settings-card-heading"><span className="settings-icon"><Shield size={17} /></span><div><h3>Security</h3><p>Change your Firebase account password</p></div></div><form className="settings-form" onSubmit={(event) => void savePassword(event)}><Input label="Current password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /><div className="form-grid-two"><Input label="New password" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required /><Input label="Confirm new password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required /></div><Button type="submit">Update password</Button></form><p className="security-warning">Firebase manages login credentials. Password reset uses an email link; finance records remain local to this browser.</p></Card>
           <Card className="settings-card"><div className="settings-card-heading"><span className="settings-icon"><Wallet size={17} /></span><div><h3>Preferences</h3><p>Personalize your Moneta workspace</p></div></div><div className="preference-row"><div><strong>Appearance</strong><small>Choose a light or dark interface</small></div><div className="segmented-control"><button className={snapshot.settings?.theme !== 'light' ? 'selected' : ''} onClick={() => void updateSettings({ theme: 'dark' })}>Dark</button><button className={snapshot.settings?.theme === 'light' ? 'selected' : ''} onClick={() => void updateSettings({ theme: 'light' })}>Light</button></div></div>          <div className="preference-row"><div><strong>Date format</strong><small>Choose how transaction dates are shown</small></div><select className="compact-select" value={snapshot.settings?.dateFormat ?? 'DD/MM/YYYY'} onChange={(event) => void updateSettings({ dateFormat: event.target.value as 'DD/MM/YYYY' | 'MM/DD/YYYY' })}><option value="DD/MM/YYYY">DD/MM/YYYY</option><option value="MM/DD/YYYY">MM/DD/YYYY</option></select></div><div className="preference-row"><div><strong>Currency</strong><small>Financial values use Indian Rupees</small></div><span className="currency-badge">INR&nbsp; ₹</span></div><div className="preference-row"><div><strong>Notifications</strong><small>Enable or disable local reminder preference</small></div><button role="switch" aria-checked={snapshot.settings?.notifications ?? true} className={`switch ${snapshot.settings?.notifications ?? true ? 'switch-on' : ''}`} onClick={() => void updateSettings({ notifications: !(snapshot.settings?.notifications ?? true) })}><span /></button></div></Card>
           <Card className="settings-card"><div className="settings-card-heading"><span className="settings-icon"><Download size={17} /></span><div><h3>Backup & restore</h3><p>Keep a portable copy of your financial records</p></div></div><div className="backup-warning"><Shield size={17} /><span>Data lives in this browser. Clearing site storage or losing this device can erase it. Your backup does not include your login credentials.</span></div><div className="backup-actions"><Button onClick={() => void downloadBackup()}><Download size={16} /> Export complete backup</Button><Button variant="secondary" onClick={() => importRef.current?.click()}><FileText size={16} /> Restore from backup</Button><input ref={importRef} className="visually-hidden" type="file" accept="application/json,.json" onChange={(event) => void importBackup(event)} /></div><small className="last-backup">{lastBackup ? `Last backup: ${new Date(lastBackup).toLocaleString('en-IN')}` : 'No backup recorded on this device yet.'}</small><div className="backup-subline"><span>Records currently stored</span><strong>{snapshot.transactions.length} transactions · {snapshot.goals.length} goals · {snapshot.borrowLend.length} loans</strong></div></Card>
-          <Card className="settings-card danger-zone"><div className="settings-card-heading"><span className="settings-icon danger-settings-icon"><Trash2 size={17} /></span><div><h3>Clear financial data</h3><p>Delete records while keeping your local account</p></div></div><p>This removes transactions, wallet transfers, savings goals, budgets, and borrowing/lending records from this browser. This cannot be undone.</p><Button variant="danger" onClick={() => void clearData()}><Trash2 size={16} /> Clear all financial data</Button></Card>
+          <Card className="settings-card danger-zone"><div className="settings-card-heading"><span className="settings-icon danger-settings-icon"><Trash2 size={17} /></span><div><h3>Clear financial data</h3><p>Delete records while keeping your Firebase account</p></div></div><p>This removes transactions, wallet transfers, savings goals, budgets, and borrowing/lending records from this browser. This cannot be undone.</p><Button variant="danger" onClick={() => void clearData()}><Trash2 size={16} /> Clear all financial data</Button></Card>
         </div>
-        <aside className="settings-side"><Card className="local-account-card"><div className="account-avatar">{user?.fullName.slice(0, 1).toUpperCase()}</div><span className="eyebrow">LOCAL ACCOUNT</span><h3>{user?.fullName}</h3><p>{user?.email}</p><div className="local-account-status"><i /> This device only</div></Card><Card className="settings-signout"><div><h3>Finished for now?</h3><p>Sign out of this local account on this browser.</p></div><Button variant="secondary" onClick={signOut}><LogOut size={16} /> Sign out</Button></Card><p className="local-disclaimer">Your financial information is stored in this browser’s IndexedDB. No data is sent to a server.</p></aside>
+        <aside className="settings-side"><Card className="local-account-card"><div className="account-avatar">{user?.fullName.slice(0, 1).toUpperCase()}</div><span className="eyebrow">FIREBASE ACCOUNT</span><h3>{user?.fullName}</h3><p>{user?.email}</p><div className="local-account-status"><i /> Signed in</div></Card><Card className="settings-signout"><div><h3>Finished for now?</h3><p>Sign out of Firebase on this browser.</p></div><Button variant="secondary" onClick={() => void signOut()}><LogOut size={16} /> Sign out</Button></Card><p className="local-disclaimer">Financial information stays in this browser’s IndexedDB. Only login authentication is sent to Firebase.</p></aside>
       </div>
     </div>
   );

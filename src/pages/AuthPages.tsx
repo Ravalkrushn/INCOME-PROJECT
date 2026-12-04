@@ -25,11 +25,6 @@ const registerSchema = z.object({
 
 const resetPasswordSchema = z.object({
   email: z.string().email('Enter a valid email address.'),
-  password: z.string().min(8, 'Use at least 8 characters.'),
-  confirmPassword: z.string(),
-}).refine((value) => value.password === value.confirmPassword, {
-  path: ['confirmPassword'],
-  message: 'Passwords do not match.',
 });
 
 type LoginValues = z.infer<typeof loginSchema>;
@@ -46,8 +41,8 @@ export function LoginPage() {
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
   const [resetMode, setResetMode] = useState(false);
-  const [resetVisible, setResetVisible] = useState(false);
   const [resetError, setResetError] = useState('');
+  const [resetNotice, setResetNotice] = useState('');
   const {
     register,
     handleSubmit,
@@ -65,7 +60,7 @@ export function LoginPage() {
     formState: { errors: resetErrors, isSubmitting: isResetting },
   } = useForm<ResetPasswordValues>({
     resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { email: '', password: '', confirmPassword: '' },
+    defaultValues: { email: '' },
   });
 
   if (!ready) return <div className="auth-loading">Opening your private workspace…</div>;
@@ -73,7 +68,7 @@ export function LoginPage() {
 
   const openResetForm = () => {
     setResetError('');
-    setResetVisible(false);
+    setResetNotice('');
     setResetValue('email', getValues('email'));
     setResetMode(true);
   };
@@ -81,7 +76,7 @@ export function LoginPage() {
   const closeResetForm = () => {
     clearResetForm();
     setResetError('');
-    setResetVisible(false);
+    setResetNotice('');
     setResetMode(false);
   };
 
@@ -97,11 +92,12 @@ export function LoginPage() {
 
   const submitReset = async (values: ResetPasswordValues) => {
     setResetError('');
+    setResetNotice('');
     try {
-      await resetPassword(values.email, values.password);
-      navigate('/dashboard', { replace: true });
+      await resetPassword(values.email);
+      setResetNotice('If a Firebase account exists for this email, a password reset link has been sent. Check your inbox and spam folder.');
     } catch (reason) {
-      setResetError(reason instanceof Error ? reason.message : 'Unable to reset the local password.');
+      setResetError(reason instanceof Error ? reason.message : 'Unable to send a password reset email.');
     }
   };
 
@@ -119,36 +115,27 @@ export function LoginPage() {
           <div className="art-card art-card-front"><div className="art-top"><span>AVAILABLE BALANCE</span><span className="art-dot" /></div><strong>••••••</strong><div className="art-wave"><b /><b /><b /><b /><b /><b /><b /><b /><b /><b /><b /><b /><b /><b /><b /><b /></div></div>
           <div className="art-circle" />
         </div>
-        <div className="auth-privacy"><ShieldCheck size={16} /> Private by design. Your data stays on this device.</div>
+        <div className="auth-privacy"><ShieldCheck size={16} /> Private by design. Your financial data stays on this device.</div>
       </div>
       <div className="auth-right">
         <section className="auth-form-wrap">
           <div className="auth-form-icon"><LockKeyhole size={21} /></div>
           {resetMode ? (
             <>
-              <div className="auth-form-heading"><h2>Reset local password</h2><p>Set a new password for this browser’s local account.</p></div>
-              <Notice type="info">This changes only the password and keeps financial records. It cannot restore data missing from this browser. Anyone with access to this device/browser can reset its local password.</Notice>
+              <div className="auth-form-heading"><h2>Reset password</h2><p>Firebase will email you a secure password reset link.</p></div>
+              <Notice type="info">Resetting login does not sync or restore financial data. Your finance records remain in this browser.</Notice>
               {resetError && <Notice>{resetError}</Notice>}
+              {resetNotice && <Notice type="success">{resetNotice}</Notice>}
               <form onSubmit={handleResetSubmit(submitReset)} className="form-stack">
                 <Input label="Account email" type="email" placeholder="you@example.com" autoComplete="username" {...registerReset('email')} />
                 {resetErrors.email && <span className="field-error">{resetErrors.email.message}</span>}
-                <label className="field">
-                  <span className="field-label">New password</span>
-                  <span className="password-wrap">
-                    <input className="input" type={resetVisible ? 'text' : 'password'} placeholder="At least 8 characters" autoComplete="new-password" {...registerReset('password')} />
-                    <button type="button" className="password-toggle" aria-label={resetVisible ? 'Hide password' : 'Show password'} onClick={() => setResetVisible(!resetVisible)}>{resetVisible ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-                  </span>
-                  {resetErrors.password && <span className="field-error">{resetErrors.password.message}</span>}
-                </label>
-                <Input label="Confirm new password" type={resetVisible ? 'text' : 'password'} placeholder="Re-enter new password" autoComplete="new-password" {...registerReset('confirmPassword')} />
-                {resetErrors.confirmPassword && <span className="field-error">{resetErrors.confirmPassword.message}</span>}
-                <Button type="submit" disabled={isResetting} className="button-wide">{isResetting ? 'Resetting password…' : 'Reset password'} <span>→</span></Button>
+                <Button type="submit" disabled={isResetting} className="button-wide">{isResetting ? 'Sending link…' : 'Send reset link'} <span>→</span></Button>
               </form>
               <button type="button" className="text-button" onClick={closeResetForm}>Back to sign in</button>
             </>
           ) : (
             <>
-              <div className="auth-form-heading"><h2>Welcome back</h2><p>Sign in to your local Moneta account.</p></div>
+              <div className="auth-form-heading"><h2>Welcome back</h2><p>Sign in to your Moneta account.</p></div>
               {error && <Notice>{error}</Notice>}
               <form onSubmit={handleSubmit(submit)} className="form-stack">
                 <Input label="Email address" type="email" placeholder="you@example.com" autoComplete="email" {...register('email')} />
@@ -165,8 +152,8 @@ export function LoginPage() {
                 <Button type="submit" disabled={isSubmitting} className="button-wide">{isSubmitting ? 'Signing in…' : 'Sign in'} <span>→</span></Button>
               </form>
               <div className="auth-divider"><span>NEW TO MONETA?</span></div>
-              <Link className="button button-secondary button-wide create-account" to="/register">Create a local account</Link>
-              <p className="local-disclaimer">This account is stored only in this browser. It is not an online or server-backed login.</p>
+              <Link className="button button-secondary button-wide create-account" to="/register">Create an account</Link>
+              <p className="local-disclaimer">Login uses Firebase Authentication. Financial records stay on this device and do not sync.</p>
             </>
           )}
         </section>
@@ -202,14 +189,14 @@ export function RegisterPage() {
     <div className="auth-screen auth-register">
       <div className="auth-left">
         <Brand />
-        <div className="auth-message"><div className="auth-kicker"><span className="live-dot" /> A FRESH START</div><h1>Your money.<br />Your own terms.</h1><p>Create a private workspace for your day-to-day finances. No bank connection, no cloud account, no backend.</p></div>
-        <div className="register-note"><ShieldCheck size={20} /><div><strong>Local-first by default</strong><span>Your password is protected with PBKDF2 hashing. Keep a backup of your data in Settings.</span></div></div>
-        <div className="auth-privacy"><ShieldCheck size={16} /> Private by design. Your data stays on this device.</div>
+        <div className="auth-message"><div className="auth-kicker"><span className="live-dot" /> A FRESH START</div><h1>Your money.<br />Your own terms.</h1><p>Create a private workspace for your day-to-day finances. No bank connection; Firebase is used only for sign-in.</p></div>
+        <div className="register-note"><ShieldCheck size={20} /><div><strong>Local-first finance</strong><span>Firebase manages sign-in. Your financial records stay on this device; keep a backup in Settings.</span></div></div>
+        <div className="auth-privacy"><ShieldCheck size={16} /> Private by design. Your financial data stays on this device.</div>
       </div>
       <div className="auth-right">
         <section className="auth-form-wrap">
           <div className="auth-form-icon"><LockKeyhole size={21} /></div>
-          <div className="auth-form-heading"><h2>Create your account</h2><p>Your account is stored in this browser only.</p></div>
+          <div className="auth-form-heading"><h2>Create your account</h2><p>Sign-in is securely managed by Firebase.</p></div>
           {error && <Notice>{error}</Notice>}
           <form onSubmit={handleSubmit(submit)} className="form-stack">
             <Input label="Full name" placeholder="Your name" autoComplete="name" {...register('fullName')} />
@@ -222,7 +209,7 @@ export function RegisterPage() {
             <Button type="submit" disabled={isSubmitting} className="button-wide">{isSubmitting ? 'Creating account…' : 'Create account'} <span>→</span></Button>
           </form>
           <div className="auth-bottom-link">Already have an account? <Link to="/login">Sign in</Link></div>
-          <p className="local-disclaimer">There is no password recovery service. Your local backup does not include credentials.</p>
+          <p className="local-disclaimer">Use the password reset link if needed. Financial backups do not include login credentials.</p>
         </section>
       </div>
     </div>
