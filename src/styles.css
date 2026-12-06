@@ -521,8 +521,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .register-note strong { color: #d8d8d2; font-size: 10px; }
 .register-note span { color: #898981; font-size: 9px; line-height: 1.6; }
 
-.finance-intro { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; overflow: hidden; background: #0b0b0c; }
-.finance-intro-glow { position: absolute; width: 190px; height: 190px; border-radius: 50%; background: rgba(198,244,50,.14); filter: blur(70px); }
+.finance-intro { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at center, rgba(198,244,50,.07), transparent 30%), #0b0b0c; }
 .finance-intro-logo { position: relative; display: flex; align-items: center; gap: 10px; }
 .finance-intro-logo .brand-mark { position: relative; z-index: 1; width: 40px; height: 40px; flex-basis: 40px; box-shadow: 0 0 32px rgba(198,244,50,.34); }
 .finance-intro-logo .brand-name { position: relative; z-index: 1; font-size: 24px; }

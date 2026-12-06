@@ -21,10 +21,9 @@ function AppContent() {
   const [introPlaying, setIntroPlaying] = useState(true);
 
   return (
-    <>
-      <AppRoutes />
-      {introPlaying && <FinanceIntro onComplete={() => setIntroPlaying(false)} />}
-    </>
+    introPlaying
+      ? <FinanceIntro onComplete={() => setIntroPlaying(false)} />
+      : <AppRoutes />
   );
 }
 

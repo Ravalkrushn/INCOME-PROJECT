@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
 
-const particles = Array.from({ length: 36 }, (_, index) => {
-  const angle = (index / 36) * Math.PI * 2;
-  const distance = 48 + (index % 6) * 15;
+const particles = Array.from({ length: 24 }, (_, index) => {
+  const angle = (index / 24) * Math.PI * 2;
+  const distance = 40 + (index % 4) * 15;
   return {
     x: Math.cos(angle) * distance,
     y: Math.sin(angle) * distance,
@@ -12,6 +12,9 @@ const particles = Array.from({ length: 36 }, (_, index) => {
 });
 
 export function FinanceIntro({ onComplete }: { onComplete: () => void }) {
+  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 680px)').matches;
+  const visibleParticles = isMobile ? particles.filter((_, index) => index % 2 === 0) : particles;
+
   return (
     <motion.main
       className="finance-intro"
@@ -21,15 +24,9 @@ export function FinanceIntro({ onComplete }: { onComplete: () => void }) {
       transition={{ duration: 5, times: [0, 0.08, 0.92, 1], ease: 'linear' }}
       onAnimationComplete={onComplete}
     >
-      <motion.div
-        className="finance-intro-glow"
-        aria-hidden="true"
-        animate={{ scale: [0.85, 1.12, 0.85], opacity: [0.42, 0.8, 0.42] }}
-        transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-      />
       <div className="finance-intro-logo">
         <span className="intro-particle-origin" aria-hidden="true">
-          {particles.map((particle, index) => (
+          {visibleParticles.map((particle, index) => (
             <motion.i
               key={index}
               className="intro-particle"
@@ -41,13 +38,13 @@ export function FinanceIntro({ onComplete }: { onComplete: () => void }) {
                 scale: [0, 1, 0],
               }}
               transition={{
-                duration: 1.15,
-                delay: 0.2 + particle.delay,
+                duration: 1.1,
+                delay: 0.15 + particle.delay,
                 repeat: 2,
-                repeatDelay: 0.12,
+                repeatDelay: 0.15,
                 ease: 'easeOut',
               }}
-              style={{ backgroundColor: particle.color, boxShadow: `0 0 8px ${particle.color}` }}
+              style={{ backgroundColor: particle.color }}
             />
           ))}
         </span>
