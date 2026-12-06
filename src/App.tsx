@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { ProtectedLayout } from './components/AppShell';
+import { FinanceIntro } from './components/FinanceIntro';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
 import { FinancePages } from './pages/FinancePages';
 
@@ -9,9 +11,20 @@ export default function App() {
   return (
     <AuthProvider>
       <FinanceProvider>
-        <AppRoutes />
+        <AppContent />
       </FinanceProvider>
     </AuthProvider>
+  );
+}
+
+function AppContent() {
+  const [introPlaying, setIntroPlaying] = useState(true);
+
+  return (
+    <>
+      <AppRoutes />
+      {introPlaying && <FinanceIntro onComplete={() => setIntroPlaying(false)} />}
+    </>
   );
 }
 

@@ -23,6 +23,9 @@
   --danger: #e88c77;
   --green: #c6f432;
   --shadow: 0 18px 50px rgba(0, 0, 0, .24);
+  --chart-grid: #29292c;
+  --chart-axis: #85858a;
+  --chart-cursor: #202022;
 }
 
 * { box-sizing: border-box; }
@@ -176,15 +179,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .subtle-link:hover { color: var(--lime); }
 .subtle-link span { margin-left: 3px; color: var(--lime); }
 .chart-area { height: 205px; margin-top: 18px; }
+.recharts-cartesian-grid line { stroke: var(--chart-grid) !important; }
+.recharts-cartesian-axis-tick-value { fill: var(--chart-axis) !important; }
+.recharts-tooltip-cursor { fill: var(--chart-cursor) !important; }
+.recharts-tooltip-wrapper .recharts-default-tooltip { background-color: var(--panel-raised) !important; border: 1px solid var(--line) !important; border-radius: 10px !important; color: var(--text) !important; }
+.recharts-tooltip-wrapper .recharts-tooltip-label { color: var(--muted-strong) !important; }
+.recharts-tooltip-wrapper .recharts-tooltip-item, .recharts-tooltip-wrapper .recharts-tooltip-item-name, .recharts-tooltip-wrapper .recharts-tooltip-item-separator, .recharts-tooltip-wrapper .recharts-tooltip-item-value { color: var(--text) !important; }
 .category-chart { height: 216px; display: flex; align-items: center; gap: 12px; margin-top: 5px; }
 .donut-wrap, .report-donut { position: relative; width: 160px; height: 160px; flex: 0 0 160px; }
-.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; color: #e9e9e6; font: 700 12px 'Manrope', sans-serif; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; color: var(--text); font: 700 12px 'Manrope', sans-serif; }
 .donut-center small { margin-top: 4px; color: var(--muted); font: 9px 'DM Sans', sans-serif; }
 .legend-list { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .legend-list > div { min-width: 0; display: flex; align-items: center; gap: 7px; }
 .legend-key { width: 7px; height: 7px; flex: 0 0 7px; display: inline-block; border-radius: 3px; }
-.legend-name { overflow: hidden; flex: 1; color: #a6a6aa; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.legend-list strong { color: #dbdbd8; font-size: 9px; font-weight: 600; white-space: nowrap; }
+.legend-name { overflow: hidden; flex: 1; color: var(--muted-strong); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.legend-list strong { color: var(--text); font-size: 9px; font-weight: 600; white-space: nowrap; }
 .chart-empty { height: 210px; display: grid; place-items: center; color: var(--muted); font-size: 10px; }
 .recent-card { padding: 18px 0 0; overflow: hidden; }
 .recent-card > .card-heading { padding: 0 18px 16px; }
@@ -241,8 +250,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .sort-button { display: flex; align-items: center; gap: 6px; }
 .transactions-panel > .empty-state { padding: 35px; }
 .pagination { display: flex; justify-content: space-between; align-items: center; padding: 12px 17px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 9px; }
-.pagination > div { display: flex; gap: 7px; }
+.pagination > div { display: flex; align-items: center; gap: 7px; }
 .pagination .button { min-height: 30px; font-size: 9px; }
+.pagination-page { min-width: 62px; color: var(--muted-strong); font-size: 9px; text-align: center; }
 
 .transaction-form-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(230px, .75fr); align-items: start; gap: 14px; }
 .form-card { padding: 21px; }
@@ -511,7 +521,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .register-note strong { color: #d8d8d2; font-size: 10px; }
 .register-note span { color: #898981; font-size: 9px; line-height: 1.6; }
 
-.theme-light { --bg: #f5f6f1; --panel: #fff; --panel-raised: #f0f1eb; --panel-soft: #eaebe5; --line: #e2e3dc; --line-soft: #ebebe7; --text: #171815; --muted: #777972; --muted-strong: #5c5e56; --lime: #9ac41b; --lime-soft: rgba(154,196,27,.12); --danger: #bd614a; --green: #71940f; --shadow: 0 18px 50px rgba(0,0,0,.12); }
+.finance-intro { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; overflow: hidden; background: #0b0b0c; }
+.finance-intro-glow { position: absolute; width: 190px; height: 190px; border-radius: 50%; background: rgba(198,244,50,.14); filter: blur(70px); }
+.finance-intro-logo { position: relative; display: flex; align-items: center; gap: 10px; }
+.finance-intro-logo .brand-mark { position: relative; z-index: 1; width: 40px; height: 40px; flex-basis: 40px; box-shadow: 0 0 32px rgba(198,244,50,.34); }
+.finance-intro-logo .brand-name { position: relative; z-index: 1; font-size: 24px; }
+.intro-particle-origin { position: absolute; z-index: 0; top: 20px; left: 20px; width: 1px; height: 1px; pointer-events: none; }
+.intro-particle { position: absolute; width: 3px; height: 3px; border-radius: 50%; }
+@media (max-width: 680px) {
+  .finance-intro-logo .brand-mark { width: 48px; height: 48px; flex-basis: 48px; font-size: 32px; }
+  .finance-intro-logo .brand-name { font-size: 28px; }
+  .intro-particle-origin { top: 24px; left: 24px; }
+}
+
+.theme-light { --bg: #f5f6f1; --panel: #fff; --panel-raised: #f0f1eb; --panel-soft: #eaebe5; --line: #e2e3dc; --line-soft: #ebebe7; --text: #171815; --muted: #777972; --muted-strong: #5c5e56; --lime: #9ac41b; --lime-soft: rgba(154,196,27,.12); --danger: #bd614a; --green: #71940f; --shadow: 0 18px 50px rgba(0,0,0,.12); --chart-grid: #dfe1d9; --chart-axis: #66685f; --chart-cursor: #e9ebe3; }
 .theme-light .sidebar { background: #fff; }
 .theme-light .topbar { background: rgba(245,246,241,.92); }
 .theme-light .theme-toggle, .theme-light .input, .theme-light .compact-select, .theme-light .sort-button, .theme-light .search-field { color: #252620; background: #fff; }
@@ -567,6 +590,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .report-filter > .field { width: 145px; }
 }
 @media (max-width: 680px) {
+  .pagination { align-items: flex-start; flex-direction: column; gap: 10px; padding: 12px; }
+  .pagination > div { width: 100%; justify-content: flex-end; }
   html { -webkit-text-size-adjust: 110%; text-size-adjust: 110%; }
   .sidebar { width: 260px; flex-basis: 260px; padding: 20px 15px 14px; transform: translateX(-100%); }
   .sidebar .brand-name, .sidebar .nav-caption, .sidebar .nav-link span, .sidebar .sidebar-bottom, .sidebar .sidebar-logout span { display: initial; }

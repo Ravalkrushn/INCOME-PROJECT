@@ -85,10 +85,34 @@ function TransactionRows({ rows, onEdit, onDelete, onView }: {
   );
 }
 
+function Pagination({ totalItems, page, pageSize, onPageChange }: {
+  totalItems: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+}) {
+  if (totalItems <= pageSize) return null;
+
+  const pageCount = Math.ceil(totalItems / pageSize);
+  return (
+    <div className="pagination">
+      <span aria-live="polite">Showing {page * pageSize + 1}–{Math.min((page + 1) * pageSize, totalItems)} of {totalItems}</span>
+      <div>
+        <Button variant="secondary" disabled={page === 0} onClick={() => onPageChange(page - 1)}>Previous</Button>
+        <span className="pagination-page">Page {page + 1} of {pageCount}</span>
+        <Button variant="secondary" disabled={page + 1 >= pageCount} onClick={() => onPageChange(page + 1)}>Next</Button>
+      </div>
+    </div>
+  );
+}
+
 function DashboardPage() {
   const { data } = useFinance();
   const snapshot = data!;
   const [month, setMonth] = useState(getMonthKey());
+  const [recentPage, setRecentPage] = useState(0);
+  const recentPageSize = 5;
+  const recentRows = snapshot.transactions.slice(recentPage * recentPageSize, (recentPage + 1) * recentPageSize);
   const monthTransactions = snapshot.transactions.filter((item) => item.date.startsWith(month));
   const expenses = sumTransactions(monthTransactions, 'expense');
   const income = sumTransactions(monthTransactions, 'income');
@@ -131,7 +155,11 @@ function DashboardPage() {
           {expensesByCategory.length ? <div className="category-chart"><div className="donut-wrap"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={expensesByCategory} dataKey="value" nameKey="name" innerRadius={45} outerRadius={67} paddingAngle={3} stroke="none">{expensesByCategory.map((_, index) => <Cell key={index} fill={colors[index % colors.length]} />)}</Pie><Tooltip contentStyle={{ background: '#18181a', border: '1px solid #333', borderRadius: 10 }} formatter={(value) => formatRupees(Number(value) * 100)} /></PieChart></ResponsiveContainer><span className="donut-center">{formatRupees(expenses)}<small>spent</small></span></div><div className="legend-list">{expensesByCategory.map((entry, index) => <div key={entry.name}><span className="legend-key" style={{ backgroundColor: colors[index % colors.length] }} /><span className="legend-name">{entry.name}</span><strong>{formatRupees(entry.value * 100)}</strong></div>)}</div></div> : <div className="chart-empty">Add an expense to see your breakdown.</div>}
         </Card>
       </div>
-      <Card className="recent-card"><div className="card-heading"><div><h3>Recent activity</h3><p>Your latest income and expenses</p></div><Link to="/transactions" className="subtle-link">All transactions <span>→</span></Link></div><TransactionRows rows={snapshot.transactions.slice(0, 5)} /></Card>
+      <Card className="recent-card">
+        <div className="card-heading"><div><h3>Recent activity</h3><p>Your latest income and expenses</p></div><Link to="/transactions" className="subtle-link">All transactions <span>→</span></Link></div>
+        <TransactionRows rows={recentRows} />
+        <Pagination totalItems={snapshot.transactions.length} page={recentPage} pageSize={recentPageSize} onPageChange={setRecentPage} />
+      </Card>
       <div className="dashboard-quick"><Link to="/add-transaction?type=expense" className="quick-action"><span className="quick-icon"><ArrowUpRight size={19} /></span><span><strong>Add an expense</strong><small>Record where money went</small></span><span className="quick-arrow">↗</span></Link><Link to="/add-transaction?type=income" className="quick-action"><span className="quick-icon income-quick"><ArrowDownLeft size={19} /></span><span><strong>Log income</strong><small>Record money received</small></span><span className="quick-arrow">↗</span></Link></div>
       <div className="month-summary"><span>Income this month <strong>{formatRupees(income)}</strong></span><span>Expenses this month <strong>{formatRupees(expenses)}</strong></span><span>Net flow <strong className={income >= expenses ? 'amount-income' : 'amount-expense'}>{formatRupees(income - expenses)}</strong></span></div>
     </div>
@@ -165,7 +193,9 @@ function TransactionsPage() {
     try { await deleteTransaction(item.id); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to delete transaction.'); }
   };
   const edit = (item: TransactionRecord) => navigate(`/add-transaction?id=${encodeURIComponent(item.id)}`);
-  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visiblePage = Math.min(page, pageCount - 1);
+  const visible = filtered.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize);
   const tabs = [['all', 'All'], ['income', 'Income'], ['expenses', 'Expenses'], ['cash', 'Cash'], ['upi', 'Google Pay']];
   return (
     <div className="page-stack">
@@ -178,13 +208,13 @@ function TransactionsPage() {
             <label className="search-field"><Search size={16} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search transactions" /></label>
             <Input className="date-filter" aria-label="Filter from date" label="From" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(0); }} />
             <Input className="date-filter" aria-label="Filter to date" label="To" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(0); }} />
-            <select className="compact-select" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All categories</option>{[...new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES])].map((item) => <option key={item}>{item}</option>)}</select>
-            <select className="compact-select" value={wallet} onChange={(event) => setWallet(event.target.value)}><option value="all">All wallets</option><option value="cash">Cash</option><option value="upi">Google Pay</option></select>
-            <button className="sort-button" onClick={() => setSort(sort === 'date' ? 'amount' : 'date')}><ArrowUpDown size={15} /> Sort: {sort === 'date' ? 'Date' : 'Amount'}</button>
+            <select className="compact-select" value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }}><option value="all">All categories</option>{[...new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES])].map((item) => <option key={item}>{item}</option>)}</select>
+            <select className="compact-select" value={wallet} onChange={(event) => { setWallet(event.target.value); setPage(0); }}><option value="all">All wallets</option><option value="cash">Cash</option><option value="upi">Google Pay</option></select>
+            <button className="sort-button" onClick={() => { setSort(sort === 'date' ? 'amount' : 'date'); setPage(0); }}><ArrowUpDown size={15} /> Sort: {sort === 'date' ? 'Date' : 'Amount'}</button>
           </div>
         </div>
         <TransactionRows rows={visible} onEdit={edit} onDelete={remove} onView={setDetail} />
-        {filtered.length > pageSize && <div className="pagination"><span>Showing {page * pageSize + 1}–{Math.min((page + 1) * pageSize, filtered.length)} of {filtered.length}</span><div><Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button><Button variant="secondary" disabled={(page + 1) * pageSize >= filtered.length} onClick={() => setPage(page + 1)}>Next</Button></div></div>}
+        <Pagination totalItems={filtered.length} page={visiblePage} pageSize={pageSize} onPageChange={setPage} />
       </Card>
       {detail && <Modal title={detail.title} onClose={() => setDetail(null)}><div className="transaction-detail"><span className={`detail-amount amount-${detail.type}`}>{detail.type === 'income' ? '+' : '−'}{formatRupees(detail.amountPaise)}</span><div><span>Type</span><strong>{detail.type === 'income' ? 'Income' : 'Expense'}</strong></div><div><span>Category</span><strong>{detail.category}</strong></div><div><span>Wallet</span><strong>{walletText(detail.walletId)}</strong></div><div><span>Date & time</span><strong>{dateText(detail.date)} · {detail.time}</strong></div><div><span>Description</span><strong>{detail.description || '—'}</strong></div></div></Modal>}
     </div>
